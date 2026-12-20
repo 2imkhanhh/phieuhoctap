@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phiếu học tập</title>
+  <link rel="icon" href="hellokitty.png">
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <!-- Toolbar -->
+  <div class="toolbar no-print" role="toolbar" aria-label="Công cụ phiếu học tập">
+    <div class="toolbar-group">
+      <span class="toolbar-label">Vẽ hành trình:</span>
+      <button type="button" class="btn active" id="mode-free" title="Vẽ đường nét đứt tự do theo tay">
+        ✏️ Tự do
+      </button>
+      <button type="button" class="btn" id="mode-line" title="Kéo để vẽ đoạn thẳng nét đứt">
+        📏 Đoạn thẳng
+      </button>
+
+      <label class="checkbox-pill" title="Tự động vẽ mũi tên chỉ hướng ở cuối đường đi">
+        <input type="checkbox" id="toggle-arrow" checked />
+        Mũi tên
+      </label>
+
+      <div class="divider"></div>
+
+      <label class="color-picker-circle" id="color-picker-circle" title="Bấm để chọn màu RGB">
+        <input type="color" id="rgb-color-input" value="#d92d20" aria-label="Chọn màu nét vẽ RGB" />
+      </label>
+
+      <select id="stroke-width" class="size-select" title="Độ dày nét đứt">
+        <option value="4">Nét mảnh</option>
+        <option value="6" selected>Nét vừa</option>
+        <option value="9">Nét đậm</option>
+      </select>
+
+      <button type="button" class="btn" id="undo-btn" title="Hoàn tác nét vừa vẽ (Ctrl+Z)" disabled>
+        ↩️ Hoàn tác
+      </button>
+      <button type="button" class="btn" id="clear-map-btn" title="Xóa toàn bộ hành trình trên bản đồ" disabled>
+        🧹 Xóa bản đồ
+      </button>
+    </div>
+
+    <div class="toolbar-group">
+      <button type="button" class="btn btn-primary" id="export-png-btn" title="Tải phiếu học tập thành ảnh PNG">
+        🖼️ Tải ảnh PNG
+      </button>
+      <button type="button" class="btn" id="print-btn" title="In phiếu hoặc lưu dưới dạng PDF">
+        🖨️ In / Lưu PDF
+      </button>
+      <button type="button" class="btn btn-danger" id="reset-all-btn" title="Xóa hết nội dung để làm phiếu mới">
+        🗑️ Làm lại
+      </button>
+    </div>
+  </div>
+
+  <!-- Interactive Worksheet -->
+  <main class="sheet-stage">
+    <div class="sheet-wrapper" id="sheet-wrapper">
+      <img src="pic.png" alt="Phiếu học tập: Các cuộc phát kiến địa lí - Lịch sử và Địa lí lớp 7" class="sheet-bg"
+        id="sheet-bg" draggable="false" />
+
+      <!-- 1. Upload Character Photo -->
+      <div class="photo-zone" id="photo-zone">
+        <img id="char-preview" class="photo-preview" alt="Ảnh nhân vật" />
+        <input type="file" id="char-file-input" accept="image/*" hidden />
+
+        <div class="upload-prompt no-print">
+          <button type="button" class="upload-btn" id="upload-btn">
+            📷 Tải ảnh lên
+          </button>
+          <span class="upload-hint">hoặc kéo thả ảnh vào đây</span>
+        </div>
+
+        <div class="photo-actions no-print">
+          <button type="button" class="photo-mini-btn" id="change-photo-btn">Đổi ảnh</button>
+          <button type="button" class="photo-mini-btn remove" id="remove-photo-btn">Xóa</button>
+        </div>
+      </div>
+
+      <!-- 2. Tên cuộc phát kiến -->
+      <textarea id="field-name" class="field-input field-name" placeholder="Nhập tên cuộc phát kiến..."
+        aria-label="Tên cuộc phát kiến"></textarea>
+
+      <!-- 3. Thời gian -->
+      <textarea id="field-time" class="field-input field-time" placeholder="Nhập thời gian..."
+        aria-label="Thời gian"></textarea>
+
+      <!-- 4. Hành trình (Dashed Line Drawing Canvas) -->
+      <div class="map-zone" id="map-zone">
+        <canvas id="route-canvas" width="1380" height="620" aria-label="Bản đồ vẽ hành trình nét đứt"></canvas>
+        <div class="map-hint no-print" id="map-hint">Kéo chuột để vẽ hành trình</div>
+      </div>
+
+      <!-- 5. Ấn tượng của em về cuộc phát kiến -->
+      <textarea id="field-impression" class="field-input field-impression"
+        placeholder="Viết ấn tượng của em về cuộc phát kiến..."
+        aria-label="Ấn tượng của em về cuộc phát kiến"></textarea>
+
+      <!-- 6. Thành tựu -->
+      <textarea id="field-achievement" class="field-input field-achievement" placeholder="Nhập các thành tựu nổi bật..."
+        aria-label="Thành tựu"></textarea>
+    </div>
+  </main>
+
+  <div class="submit-bar no-print">
+    <button type="button" class="btn btn-submit btn-submit-standalone" id="open-submit-btn"
+      title="Nộp bài trực tiếp cho giáo viên">
+      Nộp bài
+    </button>
+  </div>
+
+  <div class="toast no-print" id="toast"></div>
+
+  <!-- Submit Modal -->
+  <div class="modal-backdrop no-print" id="submit-modal" role="dialog" aria-modal="true"
+    aria-labelledby="submit-modal-title">
+    <form class="modal-card" id="submit-form">
+      <div class="modal-header">
+        <h2 class="modal-title" id="submit-modal-title">Nộp bài cho giáo viên</h2>
+        <button type="button" class="modal-close" id="submit-close-btn" aria-label="Đóng">✕</button>
+      </div>
+
+      <div class="form-field">
+        <label for="student-name">Họ và tên học sinh *</label>
+        <input type="text" id="student-name" placeholder="Ví dụ: Nguyễn Văn An" required />
+      </div>
+
+      <div class="form-field">
+        <label for="student-class">Lớp *</label>
+        <input type="text" id="student-class" placeholder="Ví dụ: 7A1" required />
+      </div>
+
+      <div class="submit-status" id="submit-status"></div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn" id="submit-cancel-btn">Đóng</button>
+        <button type="submit" class="btn btn-submit" id="confirm-submit-btn">Xác nhận nộp bài</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="pic-data.js"></script>
+  <script>
+    (function () {
+      const STORAGE_KEY = "phieu_hoc_tap_phat_kien_dia_li_v2";
+      // Dán đường link Web App Google Apps Script (kết thúc bằng /exec) của giáo viên vào đây:
+      const SUBMIT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbyiITTf5yC1KHLLtEBIqVfaCANCnh7x-DteoVb2zjSLRknYV5ntiuqKEcyYDCL8EQJW/exec";
+
+      // Elements
+      const photoZone = document.getElementById("photo-zone");
+      const charFileInput = document.getElementById("char-file-input");
+      const charPreview = document.getElementById("char-preview");
+      const uploadBtn = document.getElementById("upload-btn");
+      const changePhotoBtn = document.getElementById("change-photo-btn");
+      const removePhotoBtn = document.getElementById("remove-photo-btn");
+
+      const fieldName = document.getElementById("field-name");
+      const fieldTime = document.getElementById("field-time");
+      const fieldImpression = document.getElementById("field-impression");
+      const fieldAchievement = document.getElementById("field-achievement");
+
+      const canvas = document.getElementById("route-canvas");
+      const ctx = canvas.getContext("2d");
+      const mapHint = document.getElementById("map-hint");
+
+      const modeFreeBtn = document.getElementById("mode-free");
+      const modeLineBtn = document.getElementById("mode-line");
+      const toggleArrow = document.getElementById("toggle-arrow");
+      const colorPickerCircle = document.getElementById("color-picker-circle");
+      const rgbColorInput = document.getElementById("rgb-color-input");
+      const strokeWidthSelect = document.getElementById("stroke-width");
+      const undoBtn = document.getElementById("undo-btn");
+      const clearMapBtn = document.getElementById("clear-map-btn");
+
+      const openSubmitBtn = document.getElementById("open-submit-btn");
+      const exportPngBtn = document.getElementById("export-png-btn");
+      const printBtn = document.getElementById("print-btn");
+      const resetAllBtn = document.getElementById("reset-all-btn");
+      const submitModal = document.getElementById("submit-modal");
+      const submitForm = document.getElementById("submit-form");
+      const submitCloseBtn = document.getElementById("submit-close-btn");
+      const submitCancelBtn = document.getElementById("submit-cancel-btn");
+      const studentNameInput = document.getElementById("student-name");
+      const studentClassInput = document.getElementById("student-class");
+      const submitStatusEl = document.getElementById("submit-status");
+      const confirmSubmitBtn = document.getElementById("confirm-submit-btn");
+      const sheetBg = document.getElementById("sheet-bg");
+      const toastEl = document.getElementById("toast");
+
+      // State
+      let drawMode = "free"; // 'free' | 'line'
+      let currentColor = "#d92d20";
+      let currentWidth = 6;
+      let strokes = []; // { mode, color, width, arrow, points: [{x, y}] }
+      let activeStroke = null;
+      let isDrawing = false;
+      let photoDataUrl = "";
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove("show");
+        }, 3000);
+      }
+
+      // ---------- Persistence ----------
+      function saveState() {
+        try {
+          const payload = {
+            photoDataUrl,
+            name: fieldName.value,
+            time: fieldTime.value,
+            impression: fieldImpression.value,
+            achievement: fieldAchievement.value,
+            studentName: studentNameInput.value,
+            studentClass: studentClassInput.value,
+            strokes,
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (err) {
+          // Ignore quota errors if image is huge
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const data = JSON.parse(raw);
+          if (data.photoDataUrl) setPhoto(data.photoDataUrl, false);
+          if (typeof data.name === "string") fieldName.value = data.name;
+          if (typeof data.time === "string") fieldTime.value = data.time;
+          if (typeof data.impression === "string") fieldImpression.value = data.impression;
+          if (typeof data.achievement === "string") fieldAchievement.value = data.achievement;
+          if (typeof data.studentName === "string") studentNameInput.value = data.studentName;
+          if (typeof data.studentClass === "string") studentClassInput.value = data.studentClass;
+          if (Array.isArray(data.strokes)) {
+            strokes = data.strokes;
+            redrawCanvas();
+          }
+        } catch (err) {
+          // Ignore corrupted state
+        }
+      }
+
+      // ---------- Character Photo Upload ----------
+      function setPhoto(dataUrl, shouldSave = true) {
+        photoDataUrl = dataUrl || "";
+        if (photoDataUrl) {
+          charPreview.src = photoDataUrl;
+          photoZone.classList.add("has-image");
+        } else {
+          charPreview.removeAttribute("src");
+          photoZone.classList.remove("has-image");
+        }
+        if (shouldSave) saveState();
+      }
+
+      function handleImageFile(file) {
+        if (!file || !file.type.startsWith("image/")) {
+          showToast("Vui lòng chọn tệp hình ảnh hợp lệ.");
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          setPhoto(e.target.result, true);
+        };
+        reader.readAsDataURL(file);
+      }
+
+      uploadBtn.addEventListener("click", () => charFileInput.click());
+      changePhotoBtn.addEventListener("click", () => charFileInput.click());
+      removePhotoBtn.addEventListener("click", () => {
+        charFileInput.value = "";
+        setPhoto("", true);
+      });
+
+      charFileInput.addEventListener("change", (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleImageFile(e.target.files[0]);
+        }
+      });
+
+      photoZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        photoZone.classList.add("drag-over");
+      });
+
+      photoZone.addEventListener("dragleave", () => {
+        photoZone.classList.remove("drag-over");
+      });
+
+      photoZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        photoZone.classList.remove("drag-over");
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleImageFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      // ---------- Text Fields ----------
+      [fieldName, fieldTime, fieldImpression, fieldAchievement, studentNameInput, studentClassInput].forEach((el) => {
+        el.addEventListener("input", saveState);
+      });
+
+      // ---------- Dashed Map Drawing ----------
+      function getCanvasPoint(e) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        return {
+          x: (e.clientX - rect.left) * scaleX,
+          y: (e.clientY - rect.top) * scaleY,
+        };
+      }
+
+      function drawArrowhead(targetCtx, fromPt, toPt, color, width) {
+        const dx = toPt.x - fromPt.x;
+        const dy = toPt.y - fromPt.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 4) return;
+
+        const angle = Math.atan2(dy, dx);
+        const headLen = Math.max(14, width * 3.1);
+        const spread = Math.PI / 6.5;
+
+        targetCtx.save();
+        targetCtx.setLineDash([]);
+        targetCtx.fillStyle = color;
+        targetCtx.beginPath();
+        targetCtx.moveTo(toPt.x, toPt.y);
+        targetCtx.lineTo(
+          toPt.x - headLen * Math.cos(angle - spread),
+          toPt.y - headLen * Math.sin(angle - spread)
+        );
+        targetCtx.lineTo(
+          toPt.x - headLen * 0.72 * Math.cos(angle),
+          toPt.y - headLen * 0.72 * Math.sin(angle)
+        );
+        targetCtx.lineTo(
+          toPt.x - headLen * Math.cos(angle + spread),
+          toPt.y - headLen * Math.sin(angle + spread)
+        );
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.restore();
+      }
+
+      function drawStroke(targetCtx, stroke) {
+        const pts = stroke.points;
+        if (!pts || pts.length < 2) return;
+
+        targetCtx.save();
+        targetCtx.strokeStyle = stroke.color;
+        targetCtx.lineWidth = stroke.width;
+        targetCtx.lineCap = "round";
+        targetCtx.lineJoin = "round";
+        // Consistent crisp dashed pattern
+        const dash = stroke.width * 2.4;
+        const gap = stroke.width * 2.3;
+        targetCtx.setLineDash([dash, gap]);
+
+        // Soft white halo behind route for contrast on map borders/continents
+        targetCtx.shadowColor = "rgba(255, 255, 255, 0.75)";
+        targetCtx.shadowBlur = 3;
+
+        targetCtx.beginPath();
+        targetCtx.moveTo(pts[0].x, pts[0].y);
+
+        if (stroke.mode === "line" || pts.length === 2) {
+          const last = pts[pts.length - 1];
+          targetCtx.lineTo(last.x, last.y);
+        } else {
+          for (let i = 1; i < pts.length - 1; i++) {
+            const midX = (pts[i].x + pts[i + 1].x) / 2;
+            const midY = (pts[i].y + pts[i + 1].y) / 2;
+            targetCtx.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+          }
+          const last = pts[pts.length - 1];
+          targetCtx.lineTo(last.x, last.y);
+        }
+
+        targetCtx.stroke();
+        targetCtx.restore();
+
+        if (stroke.arrow) {
+          const endPt = pts[pts.length - 1];
+          // Look back a few points to stabilize arrow direction against end jitter
+          let refIdx = pts.length - 2;
+          while (refIdx > 0 && Math.hypot(endPt.x - pts[refIdx].x, endPt.y - pts[refIdx].y) < 18) {
+            refIdx--;
+          }
+          drawArrowhead(targetCtx, pts[refIdx], endPt, stroke.color, stroke.width);
+        }
+      }
+
+      function redrawCanvas() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const s of strokes) {
+          drawStroke(ctx, s);
+        }
+        if (activeStroke) {
+          drawStroke(ctx, activeStroke);
+        }
+
+        const hasStrokes = strokes.length > 0;
+        undoBtn.disabled = !hasStrokes;
+        clearMapBtn.disabled = !hasStrokes;
+        mapHint.classList.toggle("hidden", hasStrokes || isDrawing);
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        e.preventDefault();
+        canvas.setPointerCapture(e.pointerId);
+        const pt = getCanvasPoint(e);
+        isDrawing = true;
+        activeStroke = {
+          mode: drawMode,
+          color: currentColor,
+          width: currentWidth,
+          arrow: toggleArrow.checked,
+          points: [pt],
+        };
+        redrawCanvas();
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!isDrawing || !activeStroke) return;
+        const pt = getCanvasPoint(e);
+        if (activeStroke.mode === "line") {
+          activeStroke.points = [activeStroke.points[0], pt];
+        } else {
+          const last = activeStroke.points[activeStroke.points.length - 1];
+          if (Math.hypot(pt.x - last.x, pt.y - last.y) >= 4) {
+            activeStroke.points.push(pt);
+          }
+        }
+        redrawCanvas();
+      });
+
+      function finishStroke(e) {
+        if (!isDrawing || !activeStroke) return;
+        if (canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) {
+          canvas.releasePointerCapture(e.pointerId);
+        }
+        isDrawing = false;
+        if (activeStroke.points.length >= 2) {
+          const first = activeStroke.points[0];
+          const last = activeStroke.points[activeStroke.points.length - 1];
+          if (Math.hypot(last.x - first.x, last.y - first.y) >= 6 || activeStroke.points.length > 3) {
+            strokes.push(activeStroke);
+            saveState();
+          }
+        }
+        activeStroke = null;
+        redrawCanvas();
+      }
+
+      canvas.addEventListener("pointerup", finishStroke);
+      canvas.addEventListener("pointercancel", finishStroke);
+
+      // Toolbar controls for drawing
+      modeFreeBtn.addEventListener("click", () => {
+        drawMode = "free";
+        modeFreeBtn.classList.add("active");
+        modeLineBtn.classList.remove("active");
+      });
+
+      modeLineBtn.addEventListener("click", () => {
+        drawMode = "line";
+        modeLineBtn.classList.add("active");
+        modeFreeBtn.classList.remove("active");
+      });
+
+      rgbColorInput.addEventListener("input", (e) => {
+        currentColor = e.target.value;
+        colorPickerCircle.style.backgroundColor = currentColor;
+      });
+
+      strokeWidthSelect.addEventListener("change", () => {
+        currentWidth = Number(strokeWidthSelect.value);
+      });
+
+      undoBtn.addEventListener("click", () => {
+        if (strokes.length === 0) return;
+        strokes.pop();
+        saveState();
+        redrawCanvas();
+      });
+
+      clearMapBtn.addEventListener("click", () => {
+        if (strokes.length === 0) return;
+        strokes = [];
+        saveState();
+        redrawCanvas();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+          const activeTag = document.activeElement ? document.activeElement.tagName : "";
+          if (activeTag !== "TEXTAREA" && activeTag !== "INPUT") {
+            e.preventDefault();
+            undoBtn.click();
+          }
+        }
+      });
+
+      // ---------- Print & Export PNG ----------
+      printBtn.addEventListener("click", () => {
+        window.print();
+      });
+
+      function wrapTextLines(targetCtx, text, maxWidth) {
+        const paragraphs = text.split(/\r?\n/);
+        const lines = [];
+        for (const para of paragraphs) {
+          if (para === "") {
+            lines.push("");
+            continue;
+          }
+          const words = para.split(/\s+/);
+          let current = "";
+          for (const word of words) {
+            const test = current ? current + " " + word : word;
+            if (targetCtx.measureText(test).width <= maxWidth) {
+              current = test;
+            } else {
+              if (current) lines.push(current);
+              // Break overly long single word if needed
+              if (targetCtx.measureText(word).width > maxWidth) {
+                let chunk = "";
+                for (const ch of word) {
+                  if (targetCtx.measureText(chunk + ch).width <= maxWidth) {
+                    chunk += ch;
+                  } else {
+                    lines.push(chunk);
+                    chunk = ch;
+                  }
+                }
+                current = chunk;
+              } else {
+                current = word;
+              }
+            }
+          }
+          if (current) lines.push(current);
+        }
+        return lines;
+      }
+
+      function drawWrappedText(targetCtx, text, box, opts) {
+        if (!text.trim()) return;
+        targetCtx.save();
+        targetCtx.fillStyle = "#1f1914";
+        targetCtx.font = `${opts.weight || "400"} ${opts.fontSize}px "Segoe UI", system-ui, Arial, sans-serif`;
+        targetCtx.textBaseline = "top";
+        targetCtx.beginPath();
+        targetCtx.rect(box.x, box.y, box.w, box.h);
+        targetCtx.clip();
+
+        const padX = opts.padX || 8;
+        const padY = opts.padY || 6;
+        const lines = wrapTextLines(targetCtx, text, box.w - padX * 2);
+
+        if (opts.align === "center") {
+          targetCtx.textAlign = "center";
+          const centerX = box.x + box.w / 2;
+          lines.forEach((line, idx) => {
+            targetCtx.fillText(line, centerX, box.y + padY + idx * opts.lineHeight);
+          });
+        } else {
+          targetCtx.textAlign = "left";
+          lines.forEach((line, idx) => {
+            targetCtx.fillText(line, box.x + padX, box.y + padY + idx * opts.lineHeight);
+          });
+        }
+        targetCtx.restore();
+      }
+
+      function drawCoverImage(targetCtx, img, x, y, w, h, radius) {
+        targetCtx.save();
+        targetCtx.beginPath();
+        targetCtx.roundRect(x, y, w, h, radius);
+        targetCtx.clip();
+
+        const imgRatio = img.naturalWidth / img.naturalHeight;
+        const boxRatio = w / h;
+        let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+        if (imgRatio > boxRatio) {
+          sw = img.naturalHeight * boxRatio;
+          sx = (img.naturalWidth - sw) / 2;
+        } else {
+          sh = img.naturalWidth / boxRatio;
+          sy = 0; // align top for portraits
+        }
+        targetCtx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+        targetCtx.restore();
+      }
+
+      function renderWorksheetCanvas() {
+        const W = 1491;
+        const H = 1055;
+        const outCanvas = document.createElement("canvas");
+        outCanvas.width = W;
+        outCanvas.height = H;
+        const outCtx = outCanvas.getContext("2d");
+
+        outCtx.drawImage(sheetBg, 0, 0, W, H);
+
+        // 1. Photo
+        if (photoDataUrl && charPreview.complete && charPreview.naturalWidth > 0) {
+          drawCoverImage(
+            outCtx,
+            charPreview,
+            W * 0.045,
+            H * 0.268,
+            W * 0.133,
+            H * 0.252,
+            12
+          );
+        }
+
+        // 2. Map dashed strokes
+        outCtx.drawImage(
+          canvas,
+          W * 0.51,
+          H * 0.253,
+          W * 0.463,
+          H * 0.294
+        );
+
+        // 3. Text fields
+        drawWrappedText(
+          outCtx,
+          fieldName.value,
+          { x: W * 0.232, y: H * 0.281, w: W * 0.244, h: H * 0.095 },
+          { fontSize: 23, lineHeight: 31, weight: "700", align: "center", padX: 12, padY: 16 }
+        );
+
+        drawWrappedText(
+          outCtx,
+          fieldTime.value,
+          { x: W * 0.289, y: H * 0.462, w: W * 0.187, h: H * 0.079 },
+          { fontSize: 22, lineHeight: 30, weight: "600", align: "center", padX: 10, padY: 16 }
+        );
+
+        drawWrappedText(
+          outCtx,
+          fieldImpression.value,
+          { x: W * 0.073, y: H * 0.671, w: W * 0.404, h: H * 0.21 },
+          { fontSize: 20, lineHeight: 42, weight: "400", align: "left", padX: 8, padY: 8 }
+        );
+
+        drawWrappedText(
+          outCtx,
+          fieldAchievement.value,
+          { x: W * 0.529, y: H * 0.695, w: W * 0.426, h: H * 0.176 },
+          { fontSize: 20, lineHeight: 32, weight: "400", align: "left", padX: 10, padY: 8 }
+        );
+
+        return outCanvas;
+      }
+
+      exportPngBtn.addEventListener("click", () => {
+        try {
+          const outCanvas = renderWorksheetCanvas();
+          const dataUrl = outCanvas.toDataURL("image/png");
+          const a = document.createElement("a");
+          a.href = dataUrl;
+          a.download = "phieu-hoc-tap-phat-kien-dia-li.png";
+          a.click();
+          showToast("Đã tải ảnh phiếu học tập!");
+        } catch (err) {
+          // file:// origin taints canvas in some browsers; fallback gracefully
+          showToast("Trình duyệt chặn xuất PNG khi mở trực tiếp từ file. Hãy dùng nút 'In / Lưu PDF' nhé!");
+        }
+      });
+
+      // ---------- Submit to Google Sheets + Drive ----------
+      function setSubmitStatus(type, message) {
+        submitStatusEl.className = "submit-status" + (type ? " " + type : "");
+        submitStatusEl.textContent = message || "";
+      }
+
+      function closeSubmitModal() {
+        submitModal.classList.remove("open");
+      }
+
+      openSubmitBtn.addEventListener("click", () => {
+        setSubmitStatus("", "");
+        confirmSubmitBtn.disabled = false;
+        submitModal.classList.add("open");
+        if (!studentNameInput.value.trim()) {
+          studentNameInput.focus();
+        } else if (!studentClassInput.value.trim()) {
+          studentClassInput.focus();
+        }
+      });
+
+      submitCloseBtn.addEventListener("click", closeSubmitModal);
+      submitCancelBtn.addEventListener("click", closeSubmitModal);
+      submitModal.addEventListener("click", (e) => {
+        if (e.target === submitModal) closeSubmitModal();
+      });
+
+      submitForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const studentName = studentNameInput.value.trim();
+        const studentClass = studentClassInput.value.trim();
+        if (!studentName || !studentClass) {
+          setSubmitStatus("error", "Vui lòng nhập đầy đủ Họ và tên và Lớp.");
+          return;
+        }
+
+        if (!SUBMIT_WEBAPP_URL) {
+          setSubmitStatus(
+            "error",
+            "Chưa gắn link Google Apps Script! Giáo viên hãy mở file index.html, dán đường link Web App vào biến SUBMIT_WEBAPP_URL."
+          );
+          return;
+        }
+
+        confirmSubmitBtn.disabled = true;
+        setSubmitStatus("info", "Đang tạo ảnh bài làm và gửi lên hệ thống, vui lòng đợi...");
+
+        try {
+          const outCanvas = renderWorksheetCanvas();
+          const jpegDataUrl = outCanvas.toDataURL("image/jpeg", 0.92);
+          const base64 = jpegDataUrl.split(",")[1];
+
+          const payload = {
+            studentName,
+            studentClass,
+            discoveryName: fieldName.value.trim(),
+            discoveryTime: fieldTime.value.trim(),
+            impression: fieldImpression.value.trim(),
+            achievement: fieldAchievement.value.trim(),
+            mimeType: "image/jpeg",
+            imageBase64: base64,
+          };
+
+          const res = await fetch(SUBMIT_WEBAPP_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload),
+          });
+
+          const text = await res.text();
+          let result = null;
+          try {
+            result = JSON.parse(text);
+          } catch (parseErr) {
+            throw new Error("Phản hồi từ Google Apps Script không hợp lệ. Hãy kiểm tra lại quyền truy cập 'Anyone' (Bất kỳ ai).");
+          }
+
+          if (!result || !result.ok) {
+            throw new Error((result && result.error) || "Gửi bài thất bại.");
+          }
+
+          setSubmitStatus("success", "Nộp bài thành công!");
+          showToast("Nộp bài thành công!");
+        } catch (err) {
+          setSubmitStatus("error", "Không thể nộp bài: " + (err && err.message ? err.message : "Lỗi kết nối mạng."));
+          confirmSubmitBtn.disabled = false;
+        }
+      });
+
+      // ---------- Reset All ----------
+      resetAllBtn.addEventListener("click", () => {
+        const hasAny =
+          photoDataUrl ||
+          fieldName.value.trim() ||
+          fieldTime.value.trim() ||
+          fieldImpression.value.trim() ||
+          fieldAchievement.value.trim() ||
+          strokes.length > 0;
+        if (!hasAny) return;
+        if (!confirm("Bạn có chắc muốn xóa toàn bộ nội dung để làm lại phiếu mới không?")) {
+          return;
+        }
+        charFileInput.value = "";
+        setPhoto("", false);
+        fieldName.value = "";
+        fieldTime.value = "";
+        fieldImpression.value = "";
+        fieldAchievement.value = "";
+        strokes = [];
+        redrawCanvas();
+        localStorage.removeItem(STORAGE_KEY);
+        showToast("Đã làm mới phiếu học tập.");
+      });
+
+      // Init
+      try {
+        localStorage.removeItem("phieu_hoc_tap_phat_kien_dia_li_v1");
+      } catch (err) {
+        // Ignore storage errors
+      }
+      if (window.PIC_DATA_URL) {
+        sheetBg.src = window.PIC_DATA_URL;
+      }
+      loadState();
+      redrawCanvas();
+    })();
+  </script>
+</body>
+
+</html>
